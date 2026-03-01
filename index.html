@@ -1,0 +1,890 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>BookWorm — Kindle Clippings</title>
+<link href="https://fonts.googleapis.com/css2?family=Lora:ital,wght@0,400;0,600;1,400&family=DM+Mono:wght@400;500&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --parchment: #f5f0e8;
+    --parchment-dark: #ede6d6;
+    --ink: #1a1410;
+    --ink-light: #4a3f35;
+    --ink-faint: #8c7b6e;
+    --amber: #c17d3c;
+    --amber-light: #e8a84e;
+    --red: #9b3a2e;
+    --green: #2d6b4a;
+    --border: #d4c9b8;
+    --shadow: rgba(26,20,16,0.08);
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: var(--parchment);
+    color: var(--ink);
+    font-family: 'DM Sans', sans-serif;
+    font-weight: 300;
+    min-height: 100vh;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='400' height='400'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.65' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='400' height='400' filter='url(%23n)' opacity='0.03'/%3E%3C/svg%3E");
+  }
+
+  /* HEADER */
+  header {
+    padding: 2rem 3rem;
+    border-bottom: 1px solid var(--border);
+    display: flex; align-items: center; justify-content: space-between;
+    background: var(--parchment);
+    position: sticky; top: 0; z-index: 100;
+  }
+  .logo { font-family: 'Lora', serif; font-size: 1.75rem; font-weight: 400; letter-spacing: -0.01em; }
+  .logo span { color: var(--amber); font-style: italic; }
+  .header-right { display: flex; align-items: center; gap: 1rem; }
+  .header-meta { font-size: 0.78rem; color: var(--ink-faint); font-family: 'DM Mono', monospace; letter-spacing: 0.05em; }
+
+  /* BUTTONS */
+  .btn {
+    display: inline-flex; align-items: center; gap: 0.4rem;
+    padding: 0.55rem 1.2rem; border-radius: 2px;
+    font-family: 'DM Sans', sans-serif; font-size: 0.83rem; font-weight: 500;
+    cursor: pointer; transition: all 0.15s; border: none; text-decoration: none; white-space: nowrap;
+  }
+  .btn-amber { background: var(--amber); color: white; }
+  .btn-amber:hover { background: #a86928; }
+  .btn-ghost { background: transparent; border: 1px solid var(--border); color: var(--ink-light); }
+  .btn-ghost:hover { border-color: var(--ink-light); }
+  .btn-red { background: var(--red); color: white; }
+  .btn-red:hover { background: #7a2d24; }
+  .btn-green { background: var(--green); color: white; }
+  .btn-green:hover { background: #1d4a32; }
+  .btn-sm { padding: 0.38rem 0.85rem; font-size: 0.78rem; }
+  input[type="file"] { display: none; }
+
+  /* UPLOAD ZONE */
+  #upload-zone {
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    min-height: calc(100vh - 80px); padding: 2rem; gap: 1.25rem;
+    animation: fadeIn 0.4s ease;
+  }
+  .upload-heading {
+    font-family: 'Lora', serif; font-size: 1.15rem; font-weight: 400;
+    color: var(--ink-faint); text-align: center;
+  }
+  .upload-cards-row { display: flex; gap: 1.25rem; width: 100%; max-width: 640px; }
+  .upload-card {
+    flex: 1; background: white; border: 2px dashed var(--border); border-radius: 4px;
+    padding: 2.5rem 1.75rem; text-align: center; cursor: pointer; transition: all 0.2s;
+  }
+  .upload-card:hover, .upload-card.drag-over { border-color: var(--amber); background: #fdfaf5; }
+  .upload-card-icon { margin-bottom: 1rem; }
+  .upload-card h2 { font-family: 'Lora', serif; font-size: 1.05rem; font-weight: 400; margin-bottom: 0.4rem; }
+  .upload-card p { color: var(--ink-faint); font-size: 0.8rem; margin-bottom: 1.2rem; line-height: 1.55; }
+  .upload-divider {
+    display: flex; align-items: center; justify-content: center;
+    color: var(--ink-faint); font-size: 0.75rem; font-family: 'DM Mono', monospace;
+    flex-direction: column; gap: 0.5rem; padding: 0.5rem 0;
+  }
+  .upload-divider::before, .upload-divider::after {
+    content: ''; display: block; width: 1px; height: 40px; background: var(--border);
+  }
+
+  /* MAIN APP */
+  #app { display: none; animation: fadeIn 0.3s ease; }
+
+  /* IMPORT BANNER */
+  .import-banner {
+    background: #fffaf0; border-bottom: 1px solid #e8c090;
+    padding: 0.65rem 3rem; display: flex; align-items: center; gap: 1rem;
+    font-size: 0.83rem; color: var(--ink-light);
+  }
+  .import-banner-text { margin-right: auto; }
+
+  /* TOOLBAR */
+  .toolbar {
+    padding: 0.85rem 3rem; border-bottom: 1px solid var(--border);
+    display: flex; align-items: center; gap: 0.75rem; background: var(--parchment); flex-wrap: wrap;
+  }
+  .toolbar-stats { font-family: 'DM Mono', monospace; font-size: 0.75rem; color: var(--ink-faint); margin-left: auto; }
+  .search-wrap { position: relative; flex: 1; max-width: 280px; }
+  .search-wrap input {
+    width: 100%; padding: 0.48rem 0.75rem 0.48rem 2rem;
+    border: 1px solid var(--border); border-radius: 2px; background: white;
+    font-family: 'DM Sans', sans-serif; font-size: 0.84rem; color: var(--ink);
+    outline: none; transition: border-color 0.15s;
+  }
+  .search-wrap input:focus { border-color: var(--amber); }
+  .search-icon { position: absolute; left: 0.55rem; top: 50%; transform: translateY(-50%); color: var(--ink-faint); pointer-events: none; }
+
+  /* VIEWS */
+  #books-view, #book-detail-view { padding: 2.5rem 3rem; }
+
+  /* GRID */
+  .books-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 1.5rem; }
+  .book-card { cursor: pointer; transition: all 0.2s; animation: fadeUp 0.3s ease both; }
+  .book-card:hover .book-visual { transform: translateY(-3px); box-shadow: 0 8px 24px var(--shadow); }
+  .book-visual {
+    background: white; border: 1px solid var(--border); border-radius: 2px;
+    padding: 1.5rem 1rem 1rem; display: flex; flex-direction: column; align-items: center;
+    gap: 0.75rem; transition: all 0.2s; box-shadow: 0 2px 8px var(--shadow);
+    position: relative; overflow: hidden;
+  }
+  .book-visual::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 5px; background: var(--book-spine, var(--amber)); }
+  .book-count { font-family: 'DM Mono', monospace; font-size: 0.68rem; color: var(--ink-faint); background: var(--parchment-dark); padding: 0.15rem 0.4rem; border-radius: 10px; }
+  .book-title-label { font-family: 'Lora', serif; font-size: 0.82rem; text-align: center; color: var(--ink); line-height: 1.4; margin-top: 0.25rem; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+  .book-author-label { font-size: 0.72rem; color: var(--ink-faint); text-align: center; }
+
+  /* BOOK DETAIL */
+  .book-detail-header { display: flex; align-items: flex-start; gap: 1.5rem; margin-bottom: 2rem; padding-bottom: 1.5rem; border-bottom: 1px solid var(--border); }
+  .back-btn { background: none; border: none; cursor: pointer; color: var(--amber); font-family: 'DM Sans', sans-serif; font-size: 0.85rem; display: flex; align-items: center; gap: 0.3rem; padding: 0; margin-bottom: 1.5rem; }
+  .back-btn:hover { color: var(--ink); }
+  .detail-book-title { font-family: 'Lora', serif; font-size: 1.6rem; font-weight: 400; line-height: 1.3; margin-bottom: 0.25rem; }
+  .detail-book-author { color: var(--ink-faint); font-size: 0.9rem; margin-bottom: 0.75rem; }
+  .detail-stats { display: flex; gap: 1.5rem; font-family: 'DM Mono', monospace; font-size: 0.75rem; color: var(--ink-faint); }
+
+  /* CLIPPINGS */
+  .clippings-list { display: flex; flex-direction: column; gap: 1rem; }
+  .clipping-card { background: white; border: 1px solid var(--border); border-radius: 2px; padding: 1.25rem 1.5rem; box-shadow: 0 1px 4px var(--shadow); position: relative; transition: all 0.15s; }
+  .clipping-card.marked-delete { opacity: 0.4; border-color: #daa; }
+  .clipping-type { display: inline-block; font-family: 'DM Mono', monospace; font-size: 0.68rem; letter-spacing: 0.08em; padding: 0.15rem 0.5rem; border-radius: 10px; margin-bottom: 0.75rem; text-transform: uppercase; }
+  .type-highlight { background: #fef3e2; color: #8a5a1a; }
+  .type-note { background: #e8f5ed; color: #2d6b4a; }
+  .type-bookmark { background: #eee8f8; color: #5a3a8a; }
+  .clipping-text { font-family: 'Lora', serif; font-size: 0.95rem; line-height: 1.7; color: var(--ink); margin-bottom: 0.75rem; font-style: italic; }
+  .clipping-meta { font-family: 'DM Mono', monospace; font-size: 0.7rem; color: var(--ink-faint); }
+  .clipping-actions { position: absolute; top: 1rem; right: 1rem; display: flex; gap: 0.4rem; }
+  .icon-btn { background: none; border: 1px solid var(--border); border-radius: 2px; width: 28px; height: 28px; display: flex; align-items: center; justify-content: center; cursor: pointer; color: var(--ink-faint); transition: all 0.15s; }
+  .icon-btn:hover { border-color: var(--ink-light); color: var(--ink); }
+  .icon-btn.delete-btn:hover { border-color: var(--red); color: var(--red); }
+  .icon-btn.keep-btn:hover { border-color: var(--green); color: var(--green); }
+  .icon-btn.active-keep { border-color: var(--green); color: var(--green); background: #e8f5ed; }
+  .icon-btn.active-delete { border-color: var(--red); color: var(--red); background: #fdecea; }
+
+  /* DUPLICATE GROUP */
+  .dup-group { border: 2px solid #e8c090; border-radius: 3px; padding: 1rem; background: #fffcf5; margin-bottom: 0.5rem; }
+  .dup-group-label { font-family: 'DM Mono', monospace; font-size: 0.7rem; color: var(--amber); letter-spacing: 0.08em; margin-bottom: 0.75rem; display: flex; align-items: center; gap: 0.5rem; }
+  .dup-group .clipping-card { margin-bottom: 0.5rem; }
+  .dup-group .clipping-card:last-child { margin-bottom: 0; }
+  .dup-actions-bar { margin-top: 0.75rem; display: flex; gap: 0.5rem; align-items: center; padding-top: 0.75rem; border-top: 1px solid #e8c090; }
+  .sim-badge { font-family: 'DM Mono', monospace; font-size: 0.68rem; padding: 0.1rem 0.4rem; border-radius: 10px; background: #e8c090; color: #7a4a10; }
+
+  /* SECTION HEADINGS */
+  .section-heading { font-family: 'Lora', serif; font-size: 1rem; font-weight: 400; color: var(--ink-faint); margin: 1.5rem 0 1rem; display: flex; align-items: center; gap: 0.75rem; }
+  .section-heading::after { content: ''; flex: 1; height: 1px; background: var(--border); }
+
+  /* DUP FINDER BAR */
+  .dup-finder-bar { background: #fffaf0; border: 1px solid #e8c090; border-radius: 2px; padding: 0.75rem 1.25rem; margin-bottom: 1.5rem; display: flex; align-items: center; gap: 1rem; font-size: 0.85rem; color: var(--ink-light); }
+  .dup-finder-bar strong { color: var(--amber); font-family: 'DM Mono', monospace; }
+
+  /* EMPTY STATE */
+  .empty-state { text-align: center; padding: 4rem 2rem; color: var(--ink-faint); font-family: 'Lora', serif; font-style: italic; font-size: 1rem; }
+
+  /* TABS */
+  .tab-bar { display: flex; margin-bottom: 1.5rem; border-bottom: 1px solid var(--border); }
+  .tab { padding: 0.6rem 1.25rem; background: none; border: none; border-bottom: 2px solid transparent; cursor: pointer; font-family: 'DM Sans', sans-serif; font-size: 0.85rem; color: var(--ink-faint); transition: all 0.15s; margin-bottom: -1px; }
+  .tab:hover { color: var(--ink); }
+  .tab.active { color: var(--amber); border-bottom-color: var(--amber); }
+  .badge { display: inline-flex; align-items: center; justify-content: center; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; background: var(--amber); color: white; font-size: 0.65rem; font-family: 'DM Mono', monospace; margin-left: 0.35rem; vertical-align: middle; }
+
+  /* TOAST */
+  .toast { position: fixed; bottom: 2rem; left: 50%; transform: translateX(-50%) translateY(20px); background: var(--ink); color: var(--parchment); padding: 0.6rem 1.25rem; border-radius: 2px; font-size: 0.83rem; opacity: 0; transition: all 0.25s; pointer-events: none; z-index: 999; font-family: 'DM Mono', monospace; }
+  .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+  select { padding: 0.45rem 0.75rem; border: 1px solid var(--border); border-radius: 2px; background: white; font-family: 'DM Sans', sans-serif; font-size: 0.83rem; color: var(--ink); cursor: pointer; outline: none; }
+  select:focus { border-color: var(--amber); }
+
+  /* ANIMATIONS */
+  @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+  @keyframes fadeUp { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: translateY(0); } }
+
+  /* ════════════════════════════════════════
+     LOADING OVERLAY — refined book animation
+     ════════════════════════════════════════ */
+  #loading-overlay {
+    display: none; position: fixed; inset: 0;
+    background: rgba(245, 240, 232, 0.96);
+    z-index: 300; flex-direction: column; align-items: center; justify-content: center; gap: 1.75rem;
+  }
+  #loading-overlay.visible { display: flex; animation: fadeIn 0.2s ease; }
+
+  /*
+   * The book sits in a perspective container so pages rotate in true 3D.
+   * The book body (cover + spine) is a flat SVG underneath.
+   * Pages are absolutely positioned divs that flip around their left edge
+   * (which is flush with the right edge of the spine).
+   */
+  .lb-wrap {
+    position: relative;
+    width: 88px; height: 108px;
+    perspective: 400px;
+  }
+  /* Book body — back cover, spine, front cover pages sit on top of this */
+  .lb-cover {
+    position: absolute; inset: 0; pointer-events: none;
+  }
+  /*
+   * Pages:
+   *   - sit directly on top of the front cover area
+   *   - left edge aligns with the spine/cover boundary
+   *   - flip around transform-origin: left center (i.e. the spine edge)
+   */
+  .lb-page {
+    position: absolute;
+    /* spine is 22px wide; page starts right after it */
+    left: 22px;
+    top: 4px;
+    width: 58px;   /* = book_width(80) − spine(22) − border(2) − padding */
+    height: 100px;
+    background: linear-gradient(105deg, #ede4d0 0%, #faf5ec 60%, #f0e8d8 100%);
+    border: 1px solid #d4c9b8;
+    border-left: none;
+    border-radius: 0 2px 2px 0;
+    transform-origin: left center;   /* hinge = spine edge */
+    transform-style: preserve-3d;
+    backface-visibility: visible;
+    animation: pageFlip 2s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+    box-shadow: inset -3px 0 8px rgba(0,0,0,0.06);
+  }
+  .lb-page:nth-child(2) { animation-delay: 0.67s; background: linear-gradient(105deg, #e8dfc9 0%, #f5f0e3 60%, #ece4d2 100%); }
+  .lb-page:nth-child(3) { animation-delay: 1.34s; background: linear-gradient(105deg, #e3d9c2 0%, #f0ead6 60%, #e6ddc9 100%); }
+
+  /* Page flip: lift from cover → arc over spine → land on other side */
+  @keyframes pageFlip {
+    0%   { transform: rotateY(0deg);     z-index: 5; opacity: 1; }
+    5%   { transform: rotateY(-15deg);   z-index: 5; }
+    45%  { transform: rotateY(-165deg);  z-index: 5; }
+    55%  { transform: rotateY(-170deg);  z-index: 2; opacity: 0.85; }
+    80%  { transform: rotateY(-170deg);  z-index: 2; opacity: 0.5; }
+    95%  { transform: rotateY(-170deg);  z-index: 2; opacity: 0; }
+    100% { transform: rotateY(0deg);     z-index: 5; opacity: 1; }
+  }
+
+  .loading-label {
+    font-family: 'Lora', serif; font-size: 1.05rem; color: var(--ink);
+    font-style: italic; letter-spacing: 0.01em; text-align: center;
+  }
+  .loading-progress-wrap { width: 260px; display: flex; flex-direction: column; align-items: center; gap: 0.5rem; }
+  .loading-bar-track { width: 100%; height: 3px; background: var(--parchment-dark); border-radius: 2px; overflow: hidden; }
+  .loading-bar-fill { height: 100%; background: var(--amber); border-radius: 2px; transition: width 0.12s ease; width: 0%; }
+  .loading-stats { display: flex; justify-content: space-between; width: 100%; font-family: 'DM Mono', monospace; font-size: 0.7rem; color: var(--ink-faint); }
+  .loading-phase { font-family: 'DM Mono', monospace; font-size: 0.7rem; color: var(--ink-faint); letter-spacing: 0.06em; opacity: 0.7; margin-top: -0.2rem; }
+</style>
+</head>
+<body>
+
+<!-- HEADER -->
+<header>
+  <div class="logo"><span>B</span>ookWorm</div>
+  <div class="header-right">
+    <div class="header-meta" id="header-meta">Kindle Clippings Manager</div>
+    <button class="btn btn-ghost btn-sm" id="save-btn" style="display:none" onclick="saveProject()">
+      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 21H5a2 2 0 01-2-2V5a2 2 0 012-2h11l5 5v11a2 2 0 01-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>
+      Save Project
+    </button>
+  </div>
+</header>
+
+<!-- UPLOAD ZONE -->
+<div id="upload-zone">
+  <div class="upload-heading">What would you like to open?</div>
+  <div class="upload-cards-row">
+
+    <!-- Kindle .txt -->
+    <div class="upload-card" id="drop-zone-txt" onclick="document.getElementById('file-input-txt').click()">
+      <div class="upload-card-icon">
+        <svg width="54" height="54" viewBox="0 0 54 54" fill="none">
+          <rect x="8" y="5" width="30" height="42" rx="2" fill="#e8ddc8" stroke="#c4b89a" stroke-width="1.5"/>
+          <rect x="8" y="5" width="6" height="42" rx="1" fill="#c4b89a"/>
+          <line x1="18" y1="16" x2="32" y2="16" stroke="#b8a98a" stroke-width="1.1" stroke-linecap="round"/>
+          <line x1="18" y1="21" x2="32" y2="21" stroke="#b8a98a" stroke-width="1.1" stroke-linecap="round"/>
+          <line x1="18" y1="26" x2="26" y2="26" stroke="#b8a98a" stroke-width="1.1" stroke-linecap="round"/>
+          <circle cx="40" cy="40" r="11" fill="#c17d3c"/>
+          <path d="M36 40l3 3 6-6" stroke="white" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+      </div>
+      <h2>Kindle Clippings</h2>
+      <p>Import a <em>My Clippings.txt</em> file directly from your Kindle.</p>
+      <button class="btn btn-amber btn-sm" tabindex="-1">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+        Choose .txt File
+      </button>
+      <input type="file" id="file-input-txt" accept=".txt">
+    </div>
+
+    <div class="upload-divider">or</div>
+
+    <!-- BookWorm project .json -->
+    <div class="upload-card" id="drop-zone-json" onclick="document.getElementById('file-input-json').click()">
+      <div class="upload-card-icon">
+        <svg width="54" height="54" viewBox="0 0 54 54" fill="none">
+          <rect x="8" y="5" width="30" height="42" rx="2" fill="#ddeaf2" stroke="#a8c8da" stroke-width="1.5"/>
+          <rect x="8" y="5" width="6" height="42" rx="1" fill="#3a7a9c"/>
+          <text x="17" y="32" font-family="monospace" font-size="9.5" fill="#3a7a9c" opacity="0.85">{...}</text>
+          <circle cx="40" cy="40" r="11" fill="#3a5a8a"/>
+          <path d="M36 40l3 3 6-6" stroke="white" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+      </div>
+      <h2>Existing Project</h2>
+      <p>Load a <em>.bookworm.json</em> project you previously saved.</p>
+      <button class="btn btn-sm" tabindex="-1" style="border:1px solid #a8c8da; color:#3a5a8a; background:white">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 19a2 2 0 01-2 2H4a2 2 0 01-2-2V5a2 2 0 012-2h5l2 3h9a2 2 0 012 2z"/></svg>
+        Open Project
+      </button>
+      <input type="file" id="file-input-json" accept=".json">
+    </div>
+
+  </div>
+  <div style="font-size:0.75rem; color:var(--ink-faint); font-family:'DM Mono',monospace; opacity:0.65">
+    Everything runs locally in your browser — no data is uploaded.
+  </div>
+</div>
+
+<!-- MAIN APP -->
+<div id="app">
+
+  <!-- IMPORT BANNER -->
+  <div class="import-banner" id="import-banner" style="display:none">
+    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#c17d3c" stroke-width="2"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+    <span class="import-banner-text">Have newer clippings? Import a fresh <em>My Clippings.txt</em> to merge new highlights into this project.</span>
+    <button class="btn btn-amber btn-sm" onclick="document.getElementById('file-input-import').click()">
+      Import Clippings
+    </button>
+    <input type="file" id="file-input-import" accept=".txt">
+  </div>
+
+  <!-- TOOLBAR -->
+  <div class="toolbar">
+    <div class="search-wrap">
+      <svg class="search-icon" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+      <input type="text" id="search-input" placeholder="Search books or clippings…">
+    </div>
+    <select id="sort-select">
+      <option value="alpha">A → Z</option>
+      <option value="count">Most clippings</option>
+      <option value="recent">Most recent</option>
+    </select>
+    <button class="btn btn-ghost btn-sm" id="reset-btn">
+      <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+      Close Project
+    </button>
+    <div class="toolbar-stats" id="toolbar-stats"></div>
+  </div>
+
+  <!-- BOOKS VIEW -->
+  <div id="books-view">
+    <div class="books-grid" id="books-grid"></div>
+  </div>
+
+  <!-- BOOK DETAIL VIEW -->
+  <div id="book-detail-view" style="display:none">
+    <button class="back-btn" id="back-btn">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/></svg>
+      All Books
+    </button>
+    <div class="book-detail-header" id="book-detail-header"></div>
+    <div class="tab-bar">
+      <button class="tab active" id="tab-all" onclick="switchTab('all')">All Clippings</button>
+      <button class="tab" id="tab-dupes" onclick="switchTab('dupes')">Near Duplicates <span class="badge" id="dupe-count-badge">0</span></button>
+    </div>
+    <div id="tab-content-all"></div>
+    <div id="tab-content-dupes" style="display:none"></div>
+  </div>
+
+</div>
+
+<!-- TOAST -->
+<div class="toast" id="toast"></div>
+
+<!-- LOADING OVERLAY -->
+<div id="loading-overlay">
+  <div class="lb-wrap">
+    <!-- Book body (static SVG: back cover, spine, front cover) -->
+    <svg class="lb-cover" viewBox="0 0 88 108" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <!-- Back cover -->
+      <rect x="1" y="1" width="80" height="106" rx="2" fill="#d8cdb8" stroke="#c4b49a" stroke-width="1"/>
+      <!-- Spine -->
+      <rect x="1" y="1" width="21" height="106" rx="1.5" fill="#c17d3c"/>
+      <!-- Spine sheen -->
+      <rect x="1" y="1" width="4" height="106" rx="1.5" fill="rgba(255,255,255,0.18)"/>
+      <!-- Front cover -->
+      <rect x="22" y="1" width="59" height="106" rx="0" fill="#ede4d0" stroke="#d4c9b8" stroke-width="1"/>
+      <!-- Cover lines -->
+      <line x1="30" y1="28" x2="74" y2="28" stroke="#c4b89a" stroke-width="1" stroke-linecap="round" opacity="0.6"/>
+      <line x1="30" y1="36" x2="74" y2="36" stroke="#c4b89a" stroke-width="1" stroke-linecap="round" opacity="0.5"/>
+      <line x1="30" y1="44" x2="58" y2="44" stroke="#c4b89a" stroke-width="1" stroke-linecap="round" opacity="0.4"/>
+    </svg>
+    <!-- Animated pages -->
+    <div class="lb-page"></div>
+    <div class="lb-page"></div>
+    <div class="lb-page"></div>
+  </div>
+
+  <div class="loading-label" id="loading-label">Reading your clippings…</div>
+
+  <div class="loading-progress-wrap">
+    <div class="loading-bar-track">
+      <div class="loading-bar-fill" id="loading-bar"></div>
+    </div>
+    <div class="loading-stats">
+      <span id="loading-stat-left">—</span>
+      <span id="loading-stat-right">—</span>
+    </div>
+  </div>
+  <div class="loading-phase" id="loading-phase">initialising</div>
+</div>
+
+<script>
+// ═══════════════════════════════════════════════════════════
+// STATE
+// ═══════════════════════════════════════════════════════════
+let allBooks = {};
+let currentBook = null;
+let deletedIds = new Set();
+let currentTab = 'all';
+let globalIdCounter = 0;
+window._keepSet   = new Set();
+window._deleteSet = new Set();
+
+// ═══════════════════════════════════════════════════════════
+// LOADING UI
+// ═══════════════════════════════════════════════════════════
+function showLoading(label) {
+  setLoadingUI(label || 'Reading your clippings…', 0, '—', '—', 'initialising');
+  document.getElementById('loading-overlay').classList.add('visible');
+}
+function hideLoading() {
+  document.getElementById('loading-overlay').classList.remove('visible');
+}
+function setLoadingUI(label, pct, statLeft, statRight, phase) {
+  if (label    !== null) document.getElementById('loading-label').textContent     = label;
+  if (pct      !== null) document.getElementById('loading-bar').style.width       = pct + '%';
+  if (statLeft !== null) document.getElementById('loading-stat-left').textContent = statLeft;
+  if (statRight!== null) document.getElementById('loading-stat-right').textContent= statRight;
+  if (phase    !== null) document.getElementById('loading-phase').textContent     = phase;
+}
+
+// ═══════════════════════════════════════════════════════════
+// CHUNKED ASYNC PARSER
+// ═══════════════════════════════════════════════════════════
+function parseClippingsAsync(text, onProgress) {
+  return new Promise(resolve => {
+    const entries = text.split(/={10,}/);
+    const total   = entries.length;
+    const books   = {};
+    const CHUNK   = 100;
+    let i = 0, parsed = 0;
+
+    function processChunk() {
+      const end = Math.min(i + CHUNK, total);
+      for (; i < end; i++) {
+        let entry = entries[i].replace(/^\uFEFF/, '').trim();
+        if (!entry) continue;
+        const lines = entry.split('\n').map(l => l.trim()).filter(l => l);
+        if (lines.length < 2) continue;
+
+        const titleLine = lines[0];
+        const metaLine  = lines[1];
+        const content   = lines.slice(2).join(' ').trim();
+
+        const authorMatch = titleLine.match(/^(.*?)\s*\(([^)]+)\)\s*$/);
+        const bookTitle   = authorMatch ? authorMatch[1].trim() : titleLine.trim();
+        const bookAuthor  = authorMatch ? authorMatch[2].trim() : '';
+
+        let type = 'Highlight';
+        const typeMatch = metaLine.match(/Your\s+(Highlight|Note|Bookmark)/i);
+        if (typeMatch) type = typeMatch[1];
+
+        let location = '';
+        const locMatch = metaLine.match(/Location\s+([\d-]+)/i);
+        if (locMatch) location = locMatch[1];
+
+        let dateStr = '';
+        const dateMatch = metaLine.match(/Added on (.+)$/i);
+        if (dateMatch) dateStr = dateMatch[1].trim();
+        const date = dateStr ? new Date(dateStr) : null;
+
+        if (!books[bookTitle]) books[bookTitle] = { title: bookTitle, author: bookAuthor, clippings: [] };
+        books[bookTitle].clippings.push({ id: ++globalIdCounter, type, location, date, dateStr, content, dupeGroup: null });
+        parsed++;
+      }
+
+      const pct = Math.round((i / total) * 75);
+      onProgress(pct, parsed, Object.keys(books).length, 'parsing entries…');
+
+      if (i < total) { requestAnimationFrame(processChunk); return; }
+
+      // Duplicate detection (remaining 25%)
+      const bookList = Object.values(books);
+      let bi = 0;
+      function dupChunk() {
+        const bend = Math.min(bi + 5, bookList.length);
+        for (; bi < bend; bi++) findDuplicates(bookList[bi].clippings);
+        const dpct = 75 + Math.round((bi / bookList.length) * 25);
+        onProgress(dpct, parsed, Object.keys(books).length, 'detecting duplicates…');
+        if (bi < bookList.length) requestAnimationFrame(dupChunk);
+        else resolve(books);
+      }
+      requestAnimationFrame(dupChunk);
+    }
+    requestAnimationFrame(processChunk);
+  });
+}
+
+// ═══════════════════════════════════════════════════════════
+// SIMILARITY
+// ═══════════════════════════════════════════════════════════
+function similarity(a, b) {
+  if (!a || !b) return 0;
+  const longer = a.length > b.length ? a : b, shorter = a.length > b.length ? b : a;
+  if (longer.length === 0) return 1;
+  return (longer.length - editDistance(longer, shorter)) / longer.length;
+}
+function editDistance(a, b) {
+  const m = a.length, n = b.length;
+  if (m > 200 || n > 200) {
+    const la = a.toLowerCase(), lb = b.toLowerCase();
+    if (la.includes(lb) || lb.includes(la)) return Math.abs(m - n);
+    return Math.max(m, n);
+  }
+  const dp = Array.from({length:m+1},(_,i)=>Array.from({length:n+1},(_,j)=>i===0?j:j===0?i:0));
+  for (let i=1;i<=m;i++) for (let j=1;j<=n;j++)
+    dp[i][j]=a[i-1]===b[j-1]?dp[i-1][j-1]:1+Math.min(dp[i-1][j],dp[i][j-1],dp[i-1][j-1]);
+  return dp[m][n];
+}
+function findDuplicates(clippings) {
+  const hl = clippings.filter(c => c.type==='Highlight' && c.content);
+  let gid  = (Math.max(0,...clippings.map(c=>c.dupeGroup||0)))+1;
+  for (let i=0;i<hl.length;i++) for (let j=i+1;j<hl.length;j++) {
+    const a=hl[i].content.toLowerCase().trim(), b=hl[j].content.toLowerCase().trim();
+    const sim=(a.includes(b)||b.includes(a))?0.95:similarity(a,b);
+    if (sim>=0.7) {
+      if (!hl[i].dupeGroup&&!hl[j].dupeGroup){hl[i].dupeGroup=gid;hl[j].dupeGroup=gid++;}
+      else if (hl[i].dupeGroup&&!hl[j].dupeGroup) hl[j].dupeGroup=hl[i].dupeGroup;
+      else if (!hl[i].dupeGroup&&hl[j].dupeGroup) hl[i].dupeGroup=hl[j].dupeGroup;
+    }
+  }
+}
+function getSimilarity(a,b){
+  if(!a||!b)return 0;
+  const la=a.toLowerCase().trim(),lb=b.toLowerCase().trim();
+  return(la.includes(lb)||lb.includes(la))?0.95:similarity(la,lb);
+}
+
+// ═══════════════════════════════════════════════════════════
+// LOAD TXT (new or import)
+// ═══════════════════════════════════════════════════════════
+async function loadTxtFile(text, mergeInto) {
+  const isImport = mergeInto !== null;
+  showLoading(isImport ? 'Importing clippings…' : 'Reading your clippings…');
+  await new Promise(r => setTimeout(r, 30));
+
+  const newBooks = await parseClippingsAsync(text, (pct, clips, books, phase) => {
+    setLoadingUI(null, pct, `${clips.toLocaleString()} clippings`, `${books} book${books!==1?'s':''}`, phase);
+  });
+
+  if (isImport) {
+    let added = 0;
+    for (const [key, nb] of Object.entries(newBooks)) {
+      if (!mergeInto[key]) {
+        mergeInto[key] = nb; added += nb.clippings.length;
+      } else {
+        const existing = new Set(mergeInto[key].clippings.map(c => c.content.trim()));
+        for (const c of nb.clippings) {
+          if (!existing.has(c.content.trim())) {
+            mergeInto[key].clippings.push(c); existing.add(c.content.trim()); added++;
+          }
+        }
+        findDuplicates(mergeInto[key].clippings);
+      }
+    }
+    allBooks = mergeInto;
+    setLoadingUI('Done!', 100, `${added} new clipping${added!==1?'s':''} added`, '', 'complete');
+    await new Promise(r => setTimeout(r, 700));
+    hideLoading();
+    updateHeaderMeta();
+    renderBooks(document.getElementById('search-input').value);
+    showToast(`Imported ${added} new clipping${added!==1?'s':''}`);
+  } else {
+    deletedIds.clear(); window._keepSet.clear(); window._deleteSet.clear();
+    allBooks = newBooks;
+    const tb = Object.keys(allBooks).length;
+    const tc = Object.values(allBooks).reduce((s,b)=>s+b.clippings.length,0);
+    setLoadingUI('Done!', 100, `${tc.toLocaleString()} clippings`, `${tb} books`, 'complete');
+    await new Promise(r => setTimeout(r, 700));
+    switchToApp(); hideLoading();
+  }
+}
+
+// ═══════════════════════════════════════════════════════════
+// LOAD JSON PROJECT
+// ═══════════════════════════════════════════════════════════
+function loadJsonProject(text) {
+  showLoading('Loading project…');
+  setTimeout(() => {
+    try {
+      const proj = JSON.parse(text);
+      if (proj.schema !== 'bookworm-v1') throw new Error('Not a valid BookWorm project file.');
+      globalIdCounter = proj.meta.lastId || 0;
+      deletedIds = new Set(proj.deletedIds || []);
+      window._keepSet.clear(); window._deleteSet.clear();
+      allBooks = {};
+      for (const b of proj.books) {
+        b.clippings.forEach(c => { c.date = c.dateStr ? new Date(c.dateStr) : null; });
+        allBooks[b.title] = b;
+      }
+      setLoadingUI('Project loaded!', 100, `${proj.meta.totalClippings} clippings`, `${proj.meta.totalBooks} books`, 'complete');
+      setTimeout(() => { switchToApp(); hideLoading(); }, 600);
+    } catch(e) { hideLoading(); alert('Could not load project: ' + e.message); }
+  }, 50);
+}
+
+// ═══════════════════════════════════════════════════════════
+// SAVE PROJECT
+// ═══════════════════════════════════════════════════════════
+function saveProject() {
+  const tb = Object.keys(allBooks).length;
+  const tc = Object.values(allBooks).reduce((s,b)=>s+b.clippings.length,0);
+  const proj = {
+    schema: 'bookworm-v1',
+    savedAt: new Date().toISOString(),
+    meta: { totalBooks: tb, totalClippings: tc, lastId: globalIdCounter },
+    deletedIds: [...deletedIds],
+    books: Object.values(allBooks).map(b => ({
+      title: b.title, author: b.author,
+      clippings: b.clippings.map(c => ({
+        id: c.id, type: c.type, location: c.location,
+        dateStr: c.dateStr, content: c.content, dupeGroup: c.dupeGroup
+      }))
+    }))
+  };
+  const blob = new Blob([JSON.stringify(proj, null, 2)], {type:'application/json'});
+  const url  = URL.createObjectURL(blob);
+  const a    = document.createElement('a');
+  a.href = url;
+  a.download = `bookworm-${new Date().toISOString().slice(0,10)}.bookworm.json`;
+  a.click();
+  URL.revokeObjectURL(url);
+  showToast('Project saved');
+}
+
+// ═══════════════════════════════════════════════════════════
+// APP NAVIGATION
+// ═══════════════════════════════════════════════════════════
+function switchToApp() {
+  document.getElementById('upload-zone').style.display = 'none';
+  document.getElementById('app').style.display = 'block';
+  document.getElementById('books-view').style.display = 'block';
+  document.getElementById('book-detail-view').style.display = 'none';
+  document.getElementById('save-btn').style.display = 'inline-flex';
+  document.getElementById('import-banner').style.display = 'flex';
+  updateHeaderMeta();
+  renderBooks();
+}
+function updateHeaderMeta() {
+  const tb = Object.keys(allBooks).length;
+  const tc = Object.values(allBooks).reduce((s,b)=>s+b.clippings.length,0);
+  document.getElementById('header-meta').textContent = `${tb} books · ${tc} clippings`;
+}
+
+// ═══════════════════════════════════════════════════════════
+// BOOK RENDERING
+// ═══════════════════════════════════════════════════════════
+const spineColors = ['#c17d3c','#9b3a2e','#2d6b4a','#3a5a8a','#7a4a8a','#5a6a3a','#8a5a3a'];
+function spineColor(t) { let h=0; for(const c of t) h=(h*31+c.charCodeAt(0))&0xffffffff; return spineColors[Math.abs(h)%spineColors.length]; }
+function bookSVG(color) {
+  return `<svg width="48" height="60" viewBox="0 0 48 60" fill="none">
+    <rect x="6" y="2" width="36" height="54" rx="2" fill="#f0e8d8" stroke="#d4c9b8" stroke-width="1"/>
+    <rect x="6" y="2" width="7" height="54" rx="1" fill="${color}" opacity="0.9"/>
+    <line x1="18" y1="16" x2="36" y2="16" stroke="${color}" stroke-width="1.2" stroke-linecap="round" opacity="0.5"/>
+    <line x1="18" y1="22" x2="36" y2="22" stroke="${color}" stroke-width="1.2" stroke-linecap="round" opacity="0.5"/>
+    <line x1="18" y1="28" x2="30" y2="28" stroke="${color}" stroke-width="1.2" stroke-linecap="round" opacity="0.5"/>
+  </svg>`;
+}
+function getDupeGroups(clippings) {
+  const groups = {};
+  clippings.forEach(c => { if (c.dupeGroup!==null&&!deletedIds.has(c.id)) { if(!groups[c.dupeGroup])groups[c.dupeGroup]=[]; groups[c.dupeGroup].push(c); } });
+  return Object.values(groups).filter(g=>g.length>1);
+}
+function renderBooks(filter='') {
+  const grid = document.getElementById('books-grid');
+  grid.innerHTML = '';
+  const lc = filter.toLowerCase();
+  let books = Object.values(allBooks).filter(b=>!lc||b.title.toLowerCase().includes(lc)||b.author.toLowerCase().includes(lc));
+  const sort = document.getElementById('sort-select').value;
+  if (sort==='alpha') books.sort((a,b)=>a.title.localeCompare(b.title));
+  else if (sort==='count') books.sort((a,b)=>b.clippings.length-a.clippings.length);
+  else books.sort((a,b)=>{
+    const da=Math.max(...a.clippings.map(c=>c.date?c.date.getTime():0));
+    const db=Math.max(...b.clippings.map(c=>c.date?c.date.getTime():0));
+    return db-da;
+  });
+  if (!books.length) { grid.innerHTML='<div class="empty-state" style="grid-column:1/-1">No books found</div>'; return; }
+  books.forEach((book,i)=>{
+    const color=spineColor(book.title);
+    const vis=book.clippings.filter(c=>!deletedIds.has(c.id)).length;
+    const dup=getDupeGroups(book.clippings).length;
+    const card=document.createElement('div');
+    card.className='book-card'; card.style.animationDelay=`${i*0.03}s`;
+    card.innerHTML=`<div class="book-visual" style="--book-spine:${color}">${bookSVG(color)}<div class="book-count">${vis} clips${dup>0?` · <span style="color:${color}">${dup} dupes</span>`:''}</div></div><div class="book-title-label">${escHtml(book.title)}</div>${book.author?`<div class="book-author-label">${escHtml(book.author)}</div>`:''}`;
+    card.onclick=()=>openBook(book.title);
+    grid.appendChild(card);
+  });
+  document.getElementById('toolbar-stats').textContent=`${Object.keys(allBooks).length} books · ${Object.values(allBooks).reduce((s,b)=>s+b.clippings.length,0)} clippings`;
+}
+
+// ═══════════════════════════════════════════════════════════
+// BOOK DETAIL
+// ═══════════════════════════════════════════════════════════
+function openBook(title) {
+  currentBook=title; currentTab='all';
+  document.getElementById('books-view').style.display='none';
+  document.getElementById('book-detail-view').style.display='block';
+  document.getElementById('tab-all').classList.add('active');
+  document.getElementById('tab-dupes').classList.remove('active');
+  document.getElementById('tab-content-all').style.display='block';
+  document.getElementById('tab-content-dupes').style.display='none';
+  renderBookDetail();
+}
+function renderBookDetail() {
+  const book=allBooks[currentBook], color=spineColor(book.title);
+  const visible=book.clippings.filter(c=>!deletedIds.has(c.id));
+  const dupeGroups=getDupeGroups(book.clippings);
+  document.getElementById('book-detail-header').innerHTML=`<div style="--book-spine:${color};flex-shrink:0">${bookSVG(color)}</div><div><div class="detail-book-title">${escHtml(book.title)}</div>${book.author?`<div class="detail-book-author">${escHtml(book.author)}</div>`:''}<div class="detail-stats"><span>${visible.length} clippings</span><span>${visible.filter(c=>c.type==='Highlight').length} highlights</span><span>${visible.filter(c=>c.type==='Note').length} notes</span></div></div>`;
+  const badge=document.getElementById('dupe-count-badge');
+  badge.textContent=dupeGroups.length; badge.style.display=dupeGroups.length?'inline-flex':'none';
+  renderAllTab(book,dupeGroups); renderDupesTab(book,dupeGroups);
+}
+function renderAllTab(book,dupeGroups) {
+  const container=document.getElementById('tab-content-all');
+  const dupeIds=new Set(); dupeGroups.forEach(g=>g.forEach(c=>dupeIds.add(c.id)));
+  let html='';
+  if (dupeGroups.length) {
+    html+=`<div class="section-heading">Near Duplicates</div>`;
+    dupeGroups.forEach(group=>{
+      html+=`<div class="dup-group" style="margin-bottom:1rem"><div class="dup-group-label"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg>NEAR DUPLICATE GROUP</div>`;
+      group.forEach(c=>{html+=clippingCardHTML(c,true);});
+      html+=`<div class="dup-actions-bar"><span style="font-size:0.78rem;color:var(--ink-faint);font-family:'DM Mono',monospace">Mark to keep/delete, then:</span><button class="btn btn-red btn-sm" onclick="applyGroupDeletions(${group[0].dupeGroup})">Apply Deletions</button></div></div>`;
+    });
+  }
+  const regular=book.clippings.filter(c=>!deletedIds.has(c.id)&&!dupeIds.has(c.id));
+  if (regular.length) {
+    if (dupeGroups.length) html+=`<div class="section-heading">Other Clippings</div>`;
+    html+='<div class="clippings-list">'; regular.forEach(c=>{html+=clippingCardHTML(c,false);}); html+='</div>';
+  }
+  container.innerHTML=html||'<div class="empty-state">No clippings remaining</div>';
+}
+function renderDupesTab(book,dupeGroups) {
+  const container=document.getElementById('tab-content-dupes');
+  if (!dupeGroups.length){container.innerHTML='<div class="empty-state">No near duplicates found in this book</div>';return;}
+  let html=`<div class="dup-finder-bar"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>Found <strong>${dupeGroups.length}</strong> group${dupeGroups.length>1?'s':''} of near-duplicate highlights.</div>`;
+  dupeGroups.forEach(group=>{
+    const sim=Math.round(getSimilarity(group[0].content,group[1]?.content||'')*100);
+    html+=`<div class="dup-group" style="margin-bottom:1.5rem"><div class="dup-group-label"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg>DUPLICATE GROUP <span class="sim-badge">${sim}% similar</span></div>`;
+    group.forEach(c=>{html+=clippingCardHTML(c,true);});
+    html+=`<div class="dup-actions-bar"><span style="font-size:0.78rem;color:var(--ink-faint);font-family:'DM Mono',monospace">Select, then:</span><button class="btn btn-red btn-sm" onclick="applyGroupDeletions(${group[0].dupeGroup})">Apply</button></div></div>`;
+  });
+  container.innerHTML=html;
+}
+function clippingCardHTML(c,showDupeActions){
+  const typeClass=`type-${c.type.toLowerCase()}`;
+  const ds=c.date?c.date.toLocaleDateString('en-US',{year:'numeric',month:'short',day:'numeric'}):(c.dateStr||'');
+  const acts=showDupeActions
+    ?`<div class="clipping-actions"><button class="icon-btn keep-btn ${window._keepSet.has(c.id)?'active-keep':''}" title="Keep" onclick="markKeep(${c.id})" id="keep-btn-${c.id}"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg></button><button class="icon-btn delete-btn ${window._deleteSet.has(c.id)?'active-delete':''}" title="Delete" onclick="markDelete(${c.id})" id="del-btn-${c.id}"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button></div>`
+    :`<div class="clipping-actions"><button class="icon-btn delete-btn" title="Delete" onclick="deleteSingle(${c.id})"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 11v6M14 11v6"/></svg></button></div>`;
+  return `<div class="clipping-card${deletedIds.has(c.id)?' marked-delete':''}" id="clip-${c.id}">${acts}<span class="clipping-type ${typeClass}">${c.type}</span><div class="clipping-text">${escHtml(c.content)||'<em style="color:var(--ink-faint)">Bookmark (no text)</em>'}</div><div class="clipping-meta">${c.location?`Location ${c.location} · `:''}${ds}</div></div>`;
+}
+
+// ═══════════════════════════════════════════════════════════
+// DUPE ACTIONS
+// ═══════════════════════════════════════════════════════════
+function markKeep(id){window._deleteSet.delete(id);window._keepSet.has(id)?window._keepSet.delete(id):window._keepSet.add(id);updateMarkButtons(id);}
+function markDelete(id){window._keepSet.delete(id);window._deleteSet.has(id)?window._deleteSet.delete(id):window._deleteSet.add(id);updateMarkButtons(id);}
+function updateMarkButtons(id){
+  const kb=document.getElementById(`keep-btn-${id}`),db=document.getElementById(`del-btn-${id}`),card=document.getElementById(`clip-${id}`);
+  if(kb)kb.className='icon-btn keep-btn'+(window._keepSet.has(id)?' active-keep':'');
+  if(db)db.className='icon-btn delete-btn'+(window._deleteSet.has(id)?' active-delete':'');
+  if(card)card.classList.toggle('marked-delete',window._deleteSet.has(id));
+}
+function applyGroupDeletions(groupId){
+  const group=allBooks[currentBook].clippings.filter(c=>c.dupeGroup===groupId);
+  if(!window._deleteSet.size&&!window._keepSet.size){showToast('Mark at least one clipping first');return;}
+  const toDelete=window._keepSet.size>0?group.filter(c=>!window._keepSet.has(c.id)):group.filter(c=>window._deleteSet.has(c.id));
+  toDelete.forEach(c=>deletedIds.add(c.id));
+  window._keepSet.clear();window._deleteSet.clear();
+  showToast(`Deleted ${toDelete.length} clipping${toDelete.length!==1?'s':''}`);
+  renderBookDetail();
+}
+function deleteSingle(id){deletedIds.add(id);showToast('Clipping deleted');renderBookDetail();}
+
+// ═══════════════════════════════════════════════════════════
+// TAB / UTILS
+// ═══════════════════════════════════════════════════════════
+function switchTab(tab){
+  currentTab=tab;
+  document.getElementById('tab-all').classList.toggle('active',tab==='all');
+  document.getElementById('tab-dupes').classList.toggle('active',tab==='dupes');
+  document.getElementById('tab-content-all').style.display=tab==='all'?'block':'none';
+  document.getElementById('tab-content-dupes').style.display=tab==='dupes'?'block':'none';
+}
+function escHtml(str){if(!str)return'';return str.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');}
+function showToast(msg){const t=document.getElementById('toast');t.textContent=msg;t.classList.add('show');setTimeout(()=>t.classList.remove('show'),2800);}
+
+// ═══════════════════════════════════════════════════════════
+// FILE INPUT WIRING
+// ═══════════════════════════════════════════════════════════
+function readAndHandle(file, handler){
+  if(!file)return;
+  showLoading();
+  const r=new FileReader();
+  r.onload=ev=>handler(ev.target.result);
+  r.readAsText(file,'UTF-8');
+}
+
+document.getElementById('file-input-txt').addEventListener('change',function(){
+  readAndHandle(this.files[0], text=>loadTxtFile(text,null));
+  this.value='';
+});
+document.getElementById('file-input-json').addEventListener('change',function(){
+  readAndHandle(this.files[0], text=>loadJsonProject(text));
+  this.value='';
+});
+document.getElementById('file-input-import').addEventListener('change',function(){
+  readAndHandle(this.files[0], text=>loadTxtFile(text,allBooks));
+  this.value='';
+});
+
+// Drag-and-drop on upload cards
+function setupDrop(el,handler){
+  el.addEventListener('dragover',e=>{e.preventDefault();el.classList.add('drag-over');});
+  el.addEventListener('dragleave',()=>el.classList.remove('drag-over'));
+  el.addEventListener('drop',e=>{
+    e.preventDefault();el.classList.remove('drag-over');
+    const file=e.dataTransfer.files[0];if(!file)return;
+    showLoading();const r=new FileReader();r.onload=ev=>handler(ev.target.result);r.readAsText(file,'UTF-8');
+  });
+}
+setupDrop(document.getElementById('drop-zone-txt'), text=>loadTxtFile(text,null));
+setupDrop(document.getElementById('drop-zone-json'), text=>loadJsonProject(text));
+
+// Close project
+document.getElementById('reset-btn').addEventListener('click',()=>{
+  if(!confirm('Close this project? Any unsaved changes will be lost.'))return;
+  document.getElementById('upload-zone').style.display='flex';
+  document.getElementById('app').style.display='none';
+  document.getElementById('save-btn').style.display='none';
+  allBooks={};globalIdCounter=0;deletedIds.clear();window._keepSet.clear();window._deleteSet.clear();
+  document.getElementById('header-meta').textContent='Kindle Clippings Manager';
+});
+
+// Back to grid
+document.getElementById('back-btn').addEventListener('click',()=>{
+  currentBook=null;window._keepSet.clear();window._deleteSet.clear();
+  document.getElementById('book-detail-view').style.display='none';
+  document.getElementById('books-view').style.display='block';
+  renderBooks(document.getElementById('search-input').value);
+});
+
+document.getElementById('search-input').addEventListener('input',e=>{if(!currentBook)renderBooks(e.target.value);});
+document.getElementById('sort-select').addEventListener('change',()=>renderBooks(document.getElementById('search-input').value));
+</script>
+</body>
+</html>
