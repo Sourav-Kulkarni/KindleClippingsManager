@@ -3,6 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect x='4' y='2' width='24' height='28' rx='2' fill='%23ede4d0' stroke='%23d4c9b8' stroke-width='1'/%3E%3Crect x='4' y='2' width='6' height='28' rx='1' fill='%23c17d3c'/%3E%3Cline x1='14' y1='10' x2='24' y2='10' stroke='%23c4b89a' stroke-width='1.5' stroke-linecap='round'/%3E%3Cline x1='14' y1='15' x2='24' y2='15' stroke='%23c4b89a' stroke-width='1.5' stroke-linecap='round'/%3E%3Cline x1='14' y1='20' x2='20' y2='20' stroke='%23c4b89a' stroke-width='1.5' stroke-linecap='round'/%3E%3C/svg%3E">
 <title>BookWorm — Kindle Clippings</title>
 <link href="https://fonts.googleapis.com/css2?family=Lora:ital,wght@0,400;0,600;1,400&family=DM+Mono:wght@400;500&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet">
 <style>
@@ -197,7 +198,7 @@
   @keyframes fadeUp { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: translateY(0); } }
 
   /* ════════════════════════════════════════
-     LOADING OVERLAY — refined book animation
+     LOADING OVERLAY — pages-into-box animation
      ════════════════════════════════════════ */
   #loading-overlay {
     display: none; position: fixed; inset: 0;
@@ -207,55 +208,73 @@
   #loading-overlay.visible { display: flex; animation: fadeIn 0.2s ease; }
 
   /*
-   * The book sits in a perspective container so pages rotate in true 3D.
-   * The book body (cover + spine) is a flat SVG underneath.
-   * Pages are absolutely positioned divs that flip around their left edge
-   * (which is flush with the right edge of the spine).
+   * Scene: a small open book on the left, an inbox-tray on the right.
+   * Pages arc from the book across to the tray, one at a time.
+   * Pure 2D — translate + rotate only.
    */
-  .lb-wrap {
+  .lb-scene {
     position: relative;
-    width: 88px; height: 108px;
-    perspective: 400px;
+    width: 160px;
+    height: 90px;
   }
-  /* Book body — back cover, spine, front cover pages sit on top of this */
-  .lb-cover {
-    position: absolute; inset: 0; pointer-events: none;
-  }
-  /*
-   * Pages:
-   *   - sit directly on top of the front cover area
-   *   - left edge aligns with the spine/cover boundary
-   *   - flip around transform-origin: left center (i.e. the spine edge)
-   */
-  .lb-page {
-    position: absolute;
-    /* spine is 22px wide; page starts right after it */
-    left: 22px;
-    top: 4px;
-    width: 58px;   /* = book_width(80) − spine(22) − border(2) − padding */
-    height: 100px;
-    background: linear-gradient(105deg, #ede4d0 0%, #faf5ec 60%, #f0e8d8 100%);
-    border: 1px solid #d4c9b8;
-    border-left: none;
-    border-radius: 0 2px 2px 0;
-    transform-origin: left center;   /* hinge = spine edge */
-    transform-style: preserve-3d;
-    backface-visibility: visible;
-    animation: pageFlip 2s cubic-bezier(0.4, 0, 0.2, 1) infinite;
-    box-shadow: inset -3px 0 8px rgba(0,0,0,0.06);
-  }
-  .lb-page:nth-child(2) { animation-delay: 0.67s; background: linear-gradient(105deg, #e8dfc9 0%, #f5f0e3 60%, #ece4d2 100%); }
-  .lb-page:nth-child(3) { animation-delay: 1.34s; background: linear-gradient(105deg, #e3d9c2 0%, #f0ead6 60%, #e6ddc9 100%); }
 
-  /* Page flip: lift from cover → arc over spine → land on other side */
-  @keyframes pageFlip {
-    0%   { transform: rotateY(0deg);     z-index: 5; opacity: 1; }
-    5%   { transform: rotateY(-15deg);   z-index: 5; }
-    45%  { transform: rotateY(-165deg);  z-index: 5; }
-    55%  { transform: rotateY(-170deg);  z-index: 2; opacity: 0.85; }
-    80%  { transform: rotateY(-170deg);  z-index: 2; opacity: 0.5; }
-    95%  { transform: rotateY(-170deg);  z-index: 2; opacity: 0; }
-    100% { transform: rotateY(0deg);     z-index: 5; opacity: 1; }
+  /* ── Book (left side) ── */
+  .lb-book {
+    position: absolute;
+    left: 0; bottom: 0;
+    width: 52px; height: 64px;
+  }
+
+  /* ── Inbox tray (right side) ── */
+  .lb-tray {
+    position: absolute;
+    right: 0; bottom: 0;
+    width: 58px; height: 40px;
+  }
+
+  /* ── Flying page ── */
+  .lb-flying-page {
+    position: absolute;
+    /* start position: on top of the book */
+    left: 8px;
+    top: 8px;
+    width: 36px;
+    height: 46px;
+    background: #f5f0e5;
+    border: 1px solid #d4c9b8;
+    border-radius: 2px;
+    /* faint lines to look like a page */
+    background-image:
+      repeating-linear-gradient(
+        to bottom,
+        transparent 0px,
+        transparent 7px,
+        #e0d8ca 7px,
+        #e0d8ca 8px
+      );
+    background-position: 0 10px;
+    animation: flyPage 3.0s ease-in-out infinite;
+    transform-origin: center center;
+    opacity: 0;
+  }
+  .lb-flying-page:nth-child(1) { animation-delay: 0s; }
+  .lb-flying-page:nth-child(2) { animation-delay: 0.75s; }
+  .lb-flying-page:nth-child(3) { animation-delay: 1.5s; }
+
+  /*
+   * Keyframes: page starts at book position (left:8, top:8 in scene coords),
+   * arcs up and right, then drops into the tray.
+   * Using translate so we don't fight with left/top.
+   *   - Origin (0,0) = where page starts (over the book)
+   *   - Destination ≈ (104px right, 30px down) = over the tray
+   */
+  @keyframes flyPage {
+    0%   { transform: translate(0,    0)    rotate(0deg);   opacity: 0;    }
+    8%   { transform: translate(2px, -4px)  rotate(-2deg);  opacity: 1;    }
+    45%  { transform: translate(62px,-30px) rotate(-8deg);  opacity: 1;    }
+    70%  { transform: translate(98px,  8px) rotate( 4deg);  opacity: 1;    }
+    82%  { transform: translate(104px,18px) rotate( 2deg);  opacity: 0.6;  }
+    100% { transform: translate(104px,18px) rotate( 2deg);  opacity: 0;    }
   }
 
   .loading-label {
@@ -396,26 +415,39 @@
 
 <!-- LOADING OVERLAY -->
 <div id="loading-overlay">
-  <div class="lb-wrap">
-    <!-- Book body (static SVG: back cover, spine, front cover) -->
-    <svg class="lb-cover" viewBox="0 0 88 108" fill="none" xmlns="http://www.w3.org/2000/svg">
-      <!-- Back cover -->
-      <rect x="1" y="1" width="80" height="106" rx="2" fill="#d8cdb8" stroke="#c4b49a" stroke-width="1"/>
+  <div class="lb-scene">
+    <!-- Book SVG (left) -->
+    <svg class="lb-book" viewBox="0 0 52 64" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <!-- Cover -->
+      <rect x="1" y="1" width="50" height="62" rx="2" fill="#ede4d0" stroke="#d4c9b8" stroke-width="1.5"/>
       <!-- Spine -->
-      <rect x="1" y="1" width="21" height="106" rx="1.5" fill="#c17d3c"/>
+      <rect x="1" y="1" width="10" height="62" rx="1.5" fill="#c17d3c"/>
       <!-- Spine sheen -->
-      <rect x="1" y="1" width="4" height="106" rx="1.5" fill="rgba(255,255,255,0.18)"/>
-      <!-- Front cover -->
-      <rect x="22" y="1" width="59" height="106" rx="0" fill="#ede4d0" stroke="#d4c9b8" stroke-width="1"/>
-      <!-- Cover lines -->
-      <line x1="30" y1="28" x2="74" y2="28" stroke="#c4b89a" stroke-width="1" stroke-linecap="round" opacity="0.6"/>
-      <line x1="30" y1="36" x2="74" y2="36" stroke="#c4b89a" stroke-width="1" stroke-linecap="round" opacity="0.5"/>
-      <line x1="30" y1="44" x2="58" y2="44" stroke="#c4b89a" stroke-width="1" stroke-linecap="round" opacity="0.4"/>
+      <rect x="1" y="1" width="3" height="62" rx="1" fill="rgba(255,255,255,0.2)"/>
+      <!-- Page lines -->
+      <line x1="16" y1="18" x2="44" y2="18" stroke="#c4b89a" stroke-width="1" stroke-linecap="round"/>
+      <line x1="16" y1="25" x2="44" y2="25" stroke="#c4b89a" stroke-width="1" stroke-linecap="round"/>
+      <line x1="16" y1="32" x2="44" y2="32" stroke="#c4b89a" stroke-width="1" stroke-linecap="round"/>
+      <line x1="16" y1="39" x2="34" y2="39" stroke="#c4b89a" stroke-width="1" stroke-linecap="round"/>
     </svg>
-    <!-- Animated pages -->
-    <div class="lb-page"></div>
-    <div class="lb-page"></div>
-    <div class="lb-page"></div>
+
+    <!-- Inbox tray SVG (right) -->
+    <svg class="lb-tray" viewBox="0 0 58 40" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <!-- Tray body -->
+      <path d="M2 18 L2 37 Q2 39 4 39 L54 39 Q56 39 56 37 L56 18 Z" fill="#e8ddc8" stroke="#c4b89a" stroke-width="1.5"/>
+      <!-- Tray front lip -->
+      <path d="M2 18 Q2 14 6 14 L52 14 Q56 14 56 18" fill="#f0e8d8" stroke="#c4b89a" stroke-width="1.5"/>
+      <!-- Tray legs/feet suggestion -->
+      <line x1="10" y1="39" x2="10" y2="39" stroke="#c4b89a" stroke-width="1"/>
+      <!-- Stacked pages already in tray -->
+      <rect x="8" y="10" width="42" height="6" rx="1" fill="#f5f0e5" stroke="#d4c9b8" stroke-width="1" opacity="0.7"/>
+      <rect x="8" y="7"  width="42" height="6" rx="1" fill="#f8f4ec" stroke="#d4c9b8" stroke-width="1" opacity="0.5"/>
+    </svg>
+
+    <!-- Flying pages (animated) -->
+    <div class="lb-flying-page"></div>
+    <div class="lb-flying-page"></div>
+    <div class="lb-flying-page"></div>
   </div>
 
   <div class="loading-label" id="loading-label">Reading your clippings…</div>
